@@ -72,12 +72,28 @@ def find_ffmpeg() -> str | None:
 FFMPEG_DIR = find_ffmpeg()
 
 
+SECRET_COOKIES = "/etc/secrets/cookies.txt"  # Render: Secret File с именем cookies.txt
+
+
+def cookies_path() -> str | None:
+    if os.path.exists(COOKIES):
+        return COOKIES
+    if os.path.exists(SECRET_COOKIES):
+        # Secret File доступен только для чтения, а yt-dlp дописывает cookies — работаем с копией
+        dst = os.path.join(tempfile.gettempdir(), "yt_cookies.txt")
+        if not os.path.exists(dst):
+            shutil.copy(SECRET_COOKIES, dst)
+        return dst
+    return None
+
+
 def base_opts() -> dict:
     opts = {"noplaylist": True, "quiet": True, "no_warnings": True, "noprogress": True}
     if FFMPEG_DIR:
         opts["ffmpeg_location"] = FFMPEG_DIR
-    if os.path.exists(COOKIES):
-        opts["cookiefile"] = COOKIES
+    cookies = cookies_path()
+    if cookies:
+        opts["cookiefile"] = cookies
     return opts
 
 
@@ -190,7 +206,9 @@ async def on_link(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         meta = await asyncio.to_thread(probe, url)
     except Exception as e:
         log.warning("probe error: %s", e)
-        hint = "\n\nДля Instagram может понадобиться cookies.txt рядом с bot.py." if "instagram" in url else ""
+        err = str(e).lower()
+        need_login = any(w in err for w in ("sign in", "log in", "logged-in", "login", "cookies"))
+        hint = "\n\n🔒 Сайт требует вход — боту нужны cookies (файл cookies.txt)." if need_login else ""
         await msg.edit_text(f"❌ Не получилось открыть ссылку:\n{str(e).replace('ERROR: ', '')[:300]}{hint}")
         return
 
