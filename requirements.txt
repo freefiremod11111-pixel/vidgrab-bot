@@ -1,0 +1,5 @@
+python-telegram-bot[webhooks]>=22.0
+yt-dlp[default]
+python-dotenv
+telethon
+cryptg
